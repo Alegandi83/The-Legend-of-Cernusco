@@ -1,0 +1,37 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #0d0b14;
+  color: #c2ab8c;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  overflow: hidden;
+}
+
+#cornice {
+  /* la cornice segue il canvas, che si ridimensiona a multipli interi */
+  line-height: 0;
+  box-shadow: 0 0 0 2px #231f3a, 0 0 0 4px #0d0b14, 0 18px 50px rgba(0, 0, 0, .7);
+}
+
+#schermo {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  cursor: crosshair;
+  background: #0d0b14;
+}
+
+#aiutino {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: .04em;
+  color: #6e6e7c;
+  user-select: none;
+}
+
+@media (max-height: 460px) { #aiutino { display: none; } }
