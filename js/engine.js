@@ -98,7 +98,7 @@
       this.player.x = p.x; this.player.y = p.y;
       this.player.tx = p.x; this.player.ty = p.y;
       this.player.moving = false;
-      this.player.dir = dir || 'side';
+      this.face(dir || 'right');
       this.cam = this._camClamp(this.player.x - VW / 2);
       this.hover = null;
       G.AUDIO.forScene(id);
@@ -288,11 +288,14 @@
 
     _drawChar(set, sx, sy, dir, flip, state, anim) {
       if (!set) return;
+      if (!set[dir]) dir = 'side';                 // direzione sconosciuta: ripiega sul profilo
       const sc = this.depthScale(sy);
       let f;
       if (state === 'walk') f = set[dir][Math.floor(anim) % 4];
       else if (state === 'talk') f = set[dir][Math.floor(this.t * 6) % 2 === 0 ? 0 : 2];
       else f = set[dir + 'Idle'];
+      if (!f) f = set[dir + 'Idle'] || set.sideIdle;
+      if (!f) return;
       const w = Math.round(G.SPR.W * sc), h = Math.round(G.SPR.H * sc);
       const dx = Math.round(sx - w / 2), dy = Math.round(sy - h);
       // ombra
@@ -323,9 +326,11 @@
 
     start() {
       let last = performance.now();
+      let errCount = 0;
       const step = (now) => {
         const dt = Math.min(0.05, (now - last) / 1000);
         last = now;
+        try {
         this.t += dt; this.frame++;
         this._tickQueue();
         if (!this.paused) this._move(dt);
@@ -336,6 +341,11 @@
         G.UI.update(dt);
         this.draw();
         this.present();
+        } catch (e) {
+          // un fotogramma rotto non deve lasciare lo schermo nero: si registra e si prosegue
+          if (errCount++ < 5) console.error('errore nel fotogramma', e);
+          if (G.UI.fadeDir === 1) { G.UI.fade = 1; G.UI.fadeDir = -1; }
+        }
         requestAnimationFrame(step);
       };
       requestAnimationFrame(step);
