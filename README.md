@@ -8,6 +8,10 @@ sindaco di Milano: comincia da un gazebo storto sull'alzaia della Martesana.
 Tutto originale e tutto disegnato da codice: non c'è un solo file di immagine o di audio nel progetto.
 Sfondi, personaggi, font e musica sono generati a runtime.
 
+![Quattro scene del gioco: l'alzaia della Martesana a Cernusco, Piazza del Duomo, la Galleria e la Darsena dei Navigli](docs/screenshots.png)
+
+<sub>In senso orario dall'alto a sinistra: l'alzaia della Martesana · Piazza del Duomo · la Darsena e i Navigli · la Galleria.</sub>
+
 ## Come si gioca
 
 Apri `index.html` con un doppio clic (non serve alcun server né build).
