@@ -143,5 +143,14 @@
 
   window.addEventListener('load', () => {
     GAME.boot(document.getElementById('schermo'));
+
+    // «gioca così com'è»: si toglie l'invito a girare il telefono e si rimisura il canvas
+    const comunque = document.getElementById('comunque');
+    if (comunque) {
+      comunque.addEventListener('click', () => {
+        document.body.classList.add('comunque');
+        ENG._resize();
+      });
+    }
   });
 })(window);

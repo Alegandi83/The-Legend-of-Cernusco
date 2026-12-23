@@ -35,21 +35,65 @@
     _timer: null,
 
     enable() {
-      if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+      if (this.ctx) { this.resume(); return; }
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) { this.on = false; return; }
+      // su iOS la sessione va dichiarata «playback», altrimenti il tasto silenzioso zittisce tutto
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* non c'è */ }
       this.ctx = new AC();
       this.master = this.ctx.createGain();
-      this.master.gain.value = 0.5;
+      this.master.gain.value = this.on ? 0.5 : 0;
       this.master.connect(this.ctx.destination);
       this.musicGain = this.ctx.createGain();
       this.musicGain.gain.value = 0.16;
       this.musicGain.connect(this.master);
+      this._session();
+      this.resume();
+    },
+
+    /** il contesto nasce sospeso su quasi tutti i browser mobili: va risvegliato dentro un gesto */
+    resume() {
+      if (!this.ctx) return;
+      if (this.ctx.state !== 'running') { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); }
+    },
+
+    /** un ciclo di silenzio vero su elemento <audio>: è ciò che sposta iOS fuori dalla sessione «ambient» */
+    _session() {
+      if (this._el || !window.Audio) return;
+      try {
+        const el = new Audio(this._silenzio());
+        el.loop = true;
+        el.setAttribute('playsinline', '');      // niente lettore a schermo intero
+        el.muted = false;                        // su iOS volume e muted sono di sola lettura
+        const p = el.play();
+        if (p && p.catch) p.catch(() => {});
+        // farlo passare dentro il grafo rende la sessione più stabile quando la pagina torna in primo piano
+        try { this.ctx.createMediaElementSource(el).connect(this.master); } catch (e) { /* già collegato */ }
+        this._el = el;
+      } catch (e) { /* senza elemento si prosegue: su Android basta il resume */ }
+    },
+
+    /** WAV PCM 8 bit, mezzo secondo di silenzio, costruito qui: nel progetto non entrano file */
+    _silenzio() {
+      const n = 4000, hdr = 44;
+      const b = new Uint8Array(hdr + n);
+      const str = (o, s) => { for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); };
+      const u32 = (o, v) => { b[o] = v & 255; b[o + 1] = (v >> 8) & 255; b[o + 2] = (v >> 16) & 255; b[o + 3] = (v >> 24) & 255; };
+      const u16 = (o, v) => { b[o] = v & 255; b[o + 1] = (v >> 8) & 255; };
+      str(0, 'RIFF'); u32(4, 36 + n); str(8, 'WAVEfmt '); u32(16, 16);
+      u16(20, 1); u16(22, 1); u32(24, 8000); u32(28, 8000); u16(32, 1); u16(34, 8);
+      str(36, 'data'); u32(40, n);
+      b.fill(128, hdr);                          // 128 = zero per il PCM a 8 bit senza segno
+      let s = '';
+      for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+      return 'data:audio/wav;base64,' + btoa(s);
     },
 
     toggle() {
       this.on = !this.on;
+      if (this.on) this.enable();
       if (this.master) this.master.gain.value = this.on ? 0.5 : 0;
+      if (this.on && G.ENG.scene && !this.current) this.forScene(G.ENG.scene.id);
       G.UI.toast(this.on ? 'Audio acceso' : 'Audio spento');
     },
 
@@ -141,6 +185,29 @@
       this.play(milano.indexOf(id) >= 0 ? 'milano' : 'cernusco');
     }
   };
+
+  /* Sblocco: i browser (tutti quelli mobili, e Chrome da tempo) accendono l'audio solo dentro
+     un gesto dell'utente. Si resta in ascolto del primo tocco/clic/tasto finché il contesto
+     non è davvero «running», poi ci si toglie di mezzo. */
+  const EVENTI = ['pointerdown', 'touchend', 'mousedown', 'keydown'];
+  function sblocca() {
+    AUDIO.enable();
+    if (!AUDIO.ctx) return stacca();
+    if (AUDIO.on && !AUDIO.current) {
+      // un filo di musica subito: conferma all'orecchio che l'audio c'è
+      AUDIO.forScene(G.ENG && G.ENG.scene ? G.ENG.scene.id : 'martesana');
+    }
+    if (AUDIO.ctx.state === 'running') stacca();
+  }
+  function stacca() { EVENTI.forEach((e) => window.removeEventListener(e, sblocca)); }
+  EVENTI.forEach((e) => window.addEventListener(e, sblocca, { passive: true }));
+
+  // tornando da un'altra app il contesto resta sospeso: si risveglia e si rimette il tema
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    AUDIO.resume();
+    if (AUDIO._el && AUDIO._el.paused) { const p = AUDIO._el.play(); if (p && p.catch) p.catch(() => {}); }
+  });
 
   G.AUDIO = AUDIO;
 })(window);

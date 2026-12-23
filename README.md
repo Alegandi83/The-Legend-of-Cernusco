@@ -28,6 +28,22 @@ Apri `index.html` con un doppio clic (non serve alcun server né build).
 
 Il gioco si salva da solo in `localStorage`.
 
+### Su telefono e tablet
+
+Stesso gioco, stessa pagina: il canvas riempie lo schermo e i comandi passano al dito.
+
+| Gesto | Effetto |
+|---|---|
+| tocco breve | cammina, parla, interagisci |
+| pressione lunga | osserva (come il tasto destro) |
+| tocco sull'icona in basso | prendi in mano un oggetto, poi tocca il bersaglio |
+| `M` nell'HUD | mappa della metropolitana (dall'Atto II) |
+| `. . .` nell'HUD | pausa, audio acceso/spento, aiuto |
+
+Si gioca in orizzontale: in verticale il gioco avvisa e si può comunque proseguire.
+L'audio parte al primo tocco (i browser lo concedono solo dentro un gesto) e su iPhone
+resta udibile anche con l'interruttore del silenzioso inserito.
+
 ## Struttura
 
 | File | Contenuto |

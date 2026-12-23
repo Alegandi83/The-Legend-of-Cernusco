@@ -3,14 +3,31 @@
 <head>
 <meta charset="utf-8">
 <title>SINDACO! — da Cernusco sul Naviglio a Palazzo Marino</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d0b14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SINDACO!">
+<meta name="description" content="Avventura grafica punta-e-clicca in pixel art: da Cernusco sul Naviglio a Palazzo Marino.">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <div id="cornice">
     <canvas id="schermo" width="384" height="216"></canvas>
   </div>
-  <p id="aiutino">clic: cammina e interagisci &middot; tasto destro: osserva &middot; M: metro &middot; Esc: pausa</p>
+  <p id="aiutino">
+    <span class="mouse">clic: cammina e interagisci &middot; tasto destro: osserva &middot; M: metro &middot; Esc: pausa</span>
+    <span class="dito">tocca: cammina e interagisci &middot; tieni premuto: osserva &middot; &laquo;. . .&raquo; in alto: pausa e audio</span>
+  </p>
+
+  <!-- in verticale il gioco ci sta, ma piccolo: si invita a girare il telefono -->
+  <div id="ruota" aria-hidden="true">
+    <div class="telefono"></div>
+    <p class="titolo">Gira il telefono</p>
+    <p class="sotto">L’avventura è in formato panoramico.<br>In orizzontale si vede Milano tutta intera.</p>
+    <button id="comunque" type="button">gioca così com’è</button>
+  </div>
 
   <script src="js/palette.js"></script>
   <script src="js/pixel.js"></script>

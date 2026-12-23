@@ -74,7 +74,7 @@
       if (this.fadeDir) return true;
 
       if (this.screen === 'title') {
-        if (sy >= 180 && sy < 195) {
+        if (sy >= (G.TOUCH ? 172 : 180) && sy < (G.TOUCH ? 202 : 195)) {
           const nuova = sx < VW / 2;
           this.screen = null;
           G.AUDIO.enable();
@@ -86,6 +86,7 @@
       if (this.screen === 'menu') {
         const hit = this._menuHit(sx, sy);
         if (hit === 'riprendi') this.screen = null;
+        else if (hit === 'audio') G.AUDIO.toggle();        // il menu resta aperto
         else if (hit === 'ricomincia') { this.screen = null; G.GAME.restart(); }
         else if (hit === 'aiuto') { this.screen = 'aiuto'; }
         return true;
@@ -93,7 +94,7 @@
       if (this.screen === 'aiuto') { this.screen = 'menu'; return true; }
       if (this.screen === 'map') {
         for (const n of this.mapNodes) {
-          if (Math.abs(sx - n.x) < 26 && Math.abs(sy - n.y) < 14) {
+          if (Math.abs(sx - n.x) < 26 && Math.abs(sy - n.y) < (G.TOUCH ? 19 : 14)) {
             if (n.locked) { this.toast(n.lockMsg || 'Non ancora.'); return true; }
             this.screen = null;
             this.fadeTo(() => G.ENG.go(n.scene, n.at, n.dir));
@@ -125,7 +126,7 @@
       }
 
       // barra inventario
-      if (G.STATE.inv.length && sy >= VH - 22) {
+      if (G.STATE.inv.length && sy >= VH - (G.TOUCH ? 30 : 22)) {
         const i = Math.floor((sx - 6) / 20);
         if (i >= 0 && i < G.STATE.inv.length) {
           const id = G.STATE.inv[i];
@@ -139,9 +140,10 @@
         }
       }
 
-      // pulsanti in alto a destra
-      if (sy < 14 && sx > VW - 30) { this.toggleMenu(); return true; }
-      if (sy < 14 && sx > VW - 56 && sx <= VW - 30 && G.STATE.has('metro')) { this.openMap(); return true; }
+      // pulsanti in alto a destra: col dito la fascia sensibile scende sotto l'HUD
+      const hb = G.TOUCH ? 22 : 14;
+      if (sy < hb && sx > VW - 34) { this.toggleMenu(); return true; }
+      if (sy < hb && sx > VW - 62 && sx <= VW - 34 && G.STATE.has('metro')) { this.openMap(); return true; }
 
       return false;
     },
@@ -178,12 +180,12 @@
       return (i >= 0 && i < n) ? i : -1;
     },
 
-    _menuItems: ['riprendi', 'ricomincia', 'aiuto'],
+    _menuItems: ['riprendi', 'audio', 'ricomincia', 'aiuto'],
+    _menuY0: 80,
     _menuHit(sx, sy) {
-      const y0 = 86;
       for (let i = 0; i < this._menuItems.length; i++) {
-        const y = y0 + i * 16;
-        if (sy >= y && sy < y + 13 && sx > 120 && sx < 264) return this._menuItems[i];
+        const y = this._menuY0 + i * 16;
+        if (sy >= y - 2 && sy < y + 14 && sx > 116 && sx < 268) return this._menuItems[i];
       }
       return null;
     },
@@ -273,7 +275,7 @@
       const txt = pre + h.label;
       const w = F.width(txt);
       let x = Math.min(VW - w - 6, Math.max(4, G.ENG.mouse.x - w / 2));
-      const y = Math.max(16, G.ENG.mouse.y - 14);
+      const y = Math.max(16, G.ENG.mouse.y - (G.TOUCH ? 26 : 14));   // col dito l'etichetta va sopra il polpastrello
       PX.fillRect(b, x - 2, y - 1, w + 4, 9, C.night[1]);
       F.draw(b, txt, x, y, C.stone[0]);
     },
@@ -424,26 +426,43 @@
 
     _drawMenu(b) {
       PX.dither(b, 0, 0, VW, VH, 0, C.night[0], 11);
-      panel(b, 110, 62, 164, 86);
+      panel(b, 108, 56, 168, 104);
       const t = 'PAUSA';
-      F.draw(b, t, Math.round((VW - F.width(t)) / 2), 70, C.yellow);
+      F.draw(b, t, Math.round((VW - F.width(t)) / 2), 64, C.yellow);
       const hit = this._menuHit(G.ENG.mouse.x, G.ENG.mouse.y);
-      const label = { riprendi: 'Riprendi', ricomincia: 'Ricomincia da capo', aiuto: 'Come si gioca' };
+      const label = {
+        riprendi: 'Riprendi',
+        audio: 'Audio: ' + (G.AUDIO.on ? 'acceso' : 'spento'),
+        ricomincia: 'Ricomincia da capo',
+        aiuto: 'Come si gioca'
+      };
       this._menuItems.forEach((k, i) => {
-        const y = 86 + i * 16;
+        const y = this._menuY0 + i * 16;
         const on = hit === k;
-        if (on) PX.fillRect(b, 120, y - 2, 144, 13, C.night[3]);
-        F.draw(b, (on ? '‣ ' : '  ') + label[k], 126, y, on ? C.white : C.stone[1]);
+        if (on) PX.fillRect(b, 118, y - 2, 150, 14, C.night[3]);
+        F.draw(b, (on ? '‣ ' : '  ') + label[k], 124, y, on ? C.white : C.stone[1]);
       });
       const f = 'Consenso ' + G.STATE.consenso + '/100  ·  Firme ' + G.STATE.firme + '/100';
-      F.draw(b, f, Math.round((VW - F.width(f)) / 2), 136, C.gray[2]);
+      F.draw(b, f, Math.round((VW - F.width(f)) / 2), 146, C.gray[2]);
     },
 
     _drawAiuto(b) {
       PX.dither(b, 0, 0, VW, VH, 0, C.night[0], 13);
       panel(b, 40, 36, 304, 150);
       F.draw(b, 'COME SI GIOCA', 50, 44, C.yellow);
-      const righe = [
+      const righe = G.TOUCH ? [
+        'Tocca il terreno: Ambrogio cammina.',
+        'Tocca una persona o un oggetto: ci interagisce.',
+        'Tieni premuto: lo guarda e basta (spesso conviene).',
+        'Oggetti: tocca l’icona in basso per prenderla in mano,',
+        'poi tocca il bersaglio per usarla.',
+        'Tasto M in alto: la metropolitana (dopo l’Atto I).',
+        '«. . .» in alto a destra: pausa, audio, aiuto.',
+        '',
+        'Obiettivo: portare il Consenso a 100 e arrivare',
+        'a Palazzo Marino senza perdere la faccia.',
+        'Lo spoiler: la faccia la perdi comunque.'
+      ] : [
         'Clic sul terreno: Ambrogio cammina.',
         'Clic su una persona o un oggetto: ci interagisce.',
         'Tasto destro: lo guarda e basta (spesso conviene).',
@@ -457,7 +476,7 @@
         'Lo spoiler: la faccia la perdi comunque.'
       ];
       righe.forEach((r, i) => F.draw(b, r, 50, 58 + i * 10, i > 8 ? C.stone[2] : C.stone[0]));
-      F.draw(b, 'clic per tornare', 50, 172, C.gray[2]);
+      F.draw(b, G.TOUCH ? 'tocca per tornare' : 'clic per tornare', 50, 172, C.gray[2]);
     },
 
     _drawEnd(b) {
@@ -468,7 +487,7 @@
       (G.GAME.endText || []).forEach((r, i) => {
         F.draw(b, r, Math.round((VW - F.width(r)) / 2), 72 + i * 10, C.stone[0]);
       });
-      const f = 'clic per tornare al titolo';
+      const f = (G.TOUCH ? 'tocca' : 'clic') + ' per tornare al titolo';
       F.draw(b, f, Math.round((VW - F.width(f)) / 2), 164, C.gray[2]);
     },
 
@@ -497,7 +516,8 @@
         F.draw(b, n.label, lx, ly, col);
         if (n.locked) PX.fillRect(b, lx + w + 3, ly + 1, 3, 5, C.gray[3]);
       });
-      const f = 'clic su una fermata · clic in basso per restare qui';
+      const f = G.TOUCH ? 'tocca una fermata · tocca in basso per restare qui'
+        : 'clic su una fermata · clic in basso per restare qui';
       F.draw(b, f, Math.round((VW - F.width(f)) / 2), VH - 14, C.gray[2]);
     }
   };

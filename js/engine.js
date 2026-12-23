@@ -6,6 +6,9 @@
   const VW = 384, VH = 216;        // risoluzione interna
   const FLOOR_PAD = 2;
 
+  // dito o mouse: cambia il dimensionamento, le aree da toccare e i testi dell'aiuto
+  G.TOUCH = window.matchMedia ? window.matchMedia('(pointer: coarse)').matches : ('ontouchstart' in window);
+
   const ENG = {
     VW, VH,
     scenes: {},
@@ -35,42 +38,100 @@
       this.onSceneChange = null;
       this._bindInput();
       this._resize();
-      window.addEventListener('resize', () => this._resize());
+      const ridim = () => this._resize();
+      window.addEventListener('resize', ridim);
+      window.addEventListener('orientationchange', () => setTimeout(ridim, 120));
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', ridim);
       return this;
     },
 
     _resize() {
-      const pad = 0;
-      const sw = window.innerWidth - pad, sh = window.innerHeight - pad;
-      let s = Math.max(1, Math.min(Math.floor(sw / VW), Math.floor(sh / VH)));
-      if (s * VH < sh * 0.6) s = Math.max(s, 1);
+      const hint = document.getElementById('aiutino');
+      const hintH = (hint && hint.offsetParent !== null) ? hint.offsetHeight + 18 : 0;
+      const vv = window.visualViewport;
+      const sw = Math.max(200, (vv ? vv.width : window.innerWidth) - 8);
+      const sh = Math.max(130, (vv ? vv.height : window.innerHeight) - hintH - 8);
+      const fit = Math.min(sw / VW, sh / VH);
+
+      // schermo tattile: si riempie lo spazio anche con scala frazionaria, perché un canvas
+      // a multiplo intero su un telefono resterebbe un francobollo. Col mouse invece si
+      // tiene il multiplo intero, che mantiene i pixel tutti della stessa misura.
+      const s = G.TOUCH ? fit : Math.max(1, Math.floor(fit));
       this.scale = s;
-      this.canvas.width = VW * s;
-      this.canvas.height = VH * s;
+
+      // il buffer di destinazione resta su un multiplo intero (ingrandito di netto),
+      // è il browser a ridurlo alla misura in CSS: così il pixel non si sdoppia a caso
+      const dpr = Math.min(3, window.devicePixelRatio || 1);
+      const bs = Math.max(1, Math.min(4, Math.ceil(s * (G.TOUCH ? dpr : 1))));
+      if (this.canvas.width !== VW * bs) { this.canvas.width = VW * bs; this.canvas.height = VH * bs; }
       this.canvas.style.width = (VW * s) + 'px';
       this.canvas.style.height = (VH * s) + 'px';
       this.ctx.imageSmoothingEnabled = false;
     },
 
     _bindInput() {
+      const cv = this.canvas;
+      // la misura si ricava dal rettangolo vero: regge anche la scala frazionaria del telefono
       const toLocal = (e) => {
-        const r = this.canvas.getBoundingClientRect();
+        const r = cv.getBoundingClientRect();
         return {
-          x: Math.floor((e.clientX - r.left) / this.scale),
-          y: Math.floor((e.clientY - r.top) / this.scale)
+          x: Math.floor((e.clientX - r.left) * VW / r.width),
+          y: Math.floor((e.clientY - r.top) * VH / r.height)
         };
       };
-      this.canvas.addEventListener('mousemove', (e) => {
+
+      const PRESS = 420;      // ms di pressione per «osserva»
+      const SLOP = 7;         // px di tolleranza prima di considerarlo trascinamento
+      let press = null;
+
+      const annulla = () => { if (press && press.timer) clearTimeout(press.timer); press = null; };
+
+      cv.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        const tattile = e.pointerType === 'touch' || e.pointerType === 'pen';
+        if (tattile) G.TOUCH = true;
         const p = toLocal(e);
         this.mouse.x = p.x; this.mouse.y = p.y; this.mouse.inside = true;
+
+        if (!tattile) { this.handleClick(p.x, p.y, e.button === 2 ? 'look' : 'use'); return; }
+
+        // col dito l'azione si decide al rilascio: tocco breve = usa, pressione lunga = osserva
+        press = { x0: p.x, y0: p.y, fatto: false, id: e.pointerId };
+        press.timer = setTimeout(() => {
+          if (!press) return;
+          press.fatto = true;
+          if (navigator.vibrate) navigator.vibrate(12);
+          this.handleClick(press.x0, press.y0, 'look');
+        }, PRESS);
+        if (cv.setPointerCapture) { try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignora */ } }
       });
-      this.canvas.addEventListener('mouseleave', () => { this.mouse.inside = false; });
-      this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-      this.canvas.addEventListener('mousedown', (e) => {
-        e.preventDefault();
+
+      cv.addEventListener('pointermove', (e) => {
         const p = toLocal(e);
-        this.handleClick(p.x, p.y, e.button === 2 ? 'look' : 'use');
+        this.mouse.x = p.x; this.mouse.y = p.y; this.mouse.inside = true;
+        if (press && (Math.abs(p.x - press.x0) > SLOP || Math.abs(p.y - press.y0) > SLOP)) {
+          clearTimeout(press.timer);            // si sta trascinando: niente «osserva»
+          press.timer = null;
+          press.x0 = p.x; press.y0 = p.y;
+        }
       });
+
+      cv.addEventListener('pointerup', (e) => {
+        if (press) {
+          const pr = press; annulla();
+          if (!pr.fatto) { const p = toLocal(e); this.handleClick(p.x, p.y, 'use'); }
+          this.mouse.inside = false;             // col dito l'etichetta non resta appesa
+          return;
+        }
+        this.mouse.inside = e.pointerType === 'mouse';
+      });
+
+      cv.addEventListener('pointercancel', () => { annulla(); this.mouse.inside = false; });
+      cv.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') this.mouse.inside = false; });
+      cv.addEventListener('contextmenu', (e) => e.preventDefault());
+      // doppio tocco: su iOS ingrandirebbe la pagina
+      cv.addEventListener('dblclick', (e) => e.preventDefault());
+
       window.addEventListener('keydown', (e) => {
         if (G.UI && G.UI.key(e)) return;
         if (e.key === 'Escape') G.UI.toggleMenu();
@@ -142,7 +203,8 @@
       if (G.UI.click(sx, sy, kind)) return;      // la UI ha priorità
       if (this.queue.length || this.paused) return;
       const wx = sx + this.cam, wy = sy;
-      const h = this.pick(wx, wy);
+      // col dito la mira è approssimativa: se non si becca nulla di preciso si riprova allargando
+      const h = this.pick(wx, wy) || (G.TOUCH ? this.pick(wx, wy, 8) : null);
       if (h) {
         const wp = h.walkTo || [h.x + h.w / 2, Math.min(this.scene.scale.bot, h.y + h.h + 6)];
         const act = kind === 'look' ? (h.onLook || h.onUse) : (h.onUse || h.onLook);
@@ -157,14 +219,15 @@
       this.walkTo(t.x, t.y);
     },
 
-    pick(wx, wy) {
+    pick(wx, wy, tol) {
       const s = this.scene;
       if (!s) return null;
+      const t = tol || 0;
       const all = s.hotspots.concat(s.npcs.map((n) => this._npcBox(n)), s.exits);
       let best = null;
       for (const h of all) {
         if (h.hidden && h.hidden()) continue;
-        if (wx >= h.x && wx <= h.x + h.w && wy >= h.y && wy <= h.y + h.h) {
+        if (wx >= h.x - t && wx <= h.x + h.w + t && wy >= h.y - t && wy <= h.y + h.h + t) {
           if (!best || h.y > best.y) best = h;
         }
       }
@@ -336,7 +399,7 @@
         if (!this.paused) this._move(dt);
         if (this.scene) {
           const wx = this.mouse.x + Math.round(this.cam);
-          this.hover = this.mouse.inside ? this.pick(wx, this.mouse.y) : null;
+          this.hover = this.mouse.inside ? this.pick(wx, this.mouse.y, G.TOUCH ? 8 : 0) : null;
         }
         G.UI.update(dt);
         this.draw();
